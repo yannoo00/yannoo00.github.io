@@ -119,7 +119,8 @@ interface MdNode {
  * 이미지를 통째로 빠뜨린다. 읽을 때 빈 문자열로 채워 둔다.
  */
 function fillImageAttrs(node: MdNode) {
-  if (node.type === 'image') {
+  // 편집기의 이미지 블록 플러그인이 먼저 돌아 문단 하나짜리 이미지는 이미 'image-block'으로 바뀌어 온다
+  if (node.type === 'image' || node.type === 'image-block') {
     node.title ??= ''
     node.alt ??= ''
   }
