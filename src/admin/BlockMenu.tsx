@@ -6,18 +6,28 @@ interface BlockMenuProps {
   top: number
   /** 선택 영역 위쪽에 띄울 때. top이 메뉴의 아래 끝이 된다. */
   above?: boolean
+  /**
+   * 방향키·Enter로 메뉴 항목을 고를지. 끄면(글을 드래그로 선택해 띄운 경우) 이동 키는
+   * 편집기로 넘어가 선택 영역을 늘리거나 옮기고, 메뉴는 마우스로만 고른다.
+   */
+  keyboard?: boolean
   onPick: (key: BlockKey) => void
   onClose: () => void
 }
 
 const ITEMS = BLOCK_GROUPS.flatMap((g) => g.items)
 
+/** 커서·선택 영역을 옮기는 키. 키보드로 고르지 않는 메뉴에서는 편집기가 받는다. */
+const NAV_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'])
+
 /**
  * 블록 손잡이(::)를 누르거나 글을 선택했을 때 띄우는 메뉴.
  * '/' 메뉴와 똑같이 보이도록 Crepe 메뉴의 마크업과 클래스를 그대로 쓴다.
  */
-export default function BlockMenu({ left, top, above, onPick, onClose }: BlockMenuProps) {
-  const [hover, setHover] = useState(0)
+export default function BlockMenu({ left, top, above, keyboard = true, onPick, onClose }: BlockMenuProps) {
+  const [hover, setHover] = useState(keyboard ? 0 : -1)
+  const keyboardRef = useRef(keyboard)
+  keyboardRef.current = keyboard
   const hoverRef = useRef(0)
   hoverRef.current = hover
   const groupsRef = useRef<HTMLDivElement>(null)
@@ -42,6 +52,9 @@ export default function BlockMenu({ left, top, above, onPick, onClose }: BlockMe
       if (e.key === 'Escape') {
         consume()
         closeRef.current()
+      } else if (!keyboardRef.current) {
+        // 이동 키는 편집기가 처리하고, 선택이 풀리면 편집기 쪽에서 메뉴를 닫는다
+        if (!NAV_KEYS.has(e.key) && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) closeRef.current()
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         consume()
         const next = Math.max(0, Math.min(ITEMS.length - 1, hoverRef.current + (e.key === 'ArrowDown' ? 1 : -1)))

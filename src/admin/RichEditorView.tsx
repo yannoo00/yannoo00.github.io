@@ -364,6 +364,15 @@ const headingBackspace = $shortcut((ctx) => {
   return { HeadingBackspace: { key: 'Backspace', onRun: () => command, priority: 100 } }
 })
 
+/** Ctrl+U(맥은 Cmd+U)로 밑줄을 켜고 끈다. 도구 모음의 밑줄 버튼과 같은 동작이다. */
+const underlineShortcut = $shortcut((ctx) => {
+  const command: Command = (_state, dispatch) => {
+    if (dispatch) applyTextStyle(ctx, { underline: !readFormat(ctx.get(editorViewCtx)).underline })
+    return true
+  }
+  return { ToggleUnderline: { key: 'Mod-u', onRun: () => command } }
+})
+
 export default function RichEditorView({
   ref,
   initialValue,
@@ -383,7 +392,8 @@ export default function RichEditorView({
   const shell = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const dragging = useRef(false)
-  const [menu, setMenu] = useState<{ left: number; top: number; above: boolean } | null>(null)
+  /** text: 글자를 선택해 띄운 메뉴(블록 손잡이로 띄운 메뉴가 아님) */
+  const [menu, setMenu] = useState<{ left: number; top: number; above: boolean; text: boolean } | null>(null)
   const [tableBar, setTableBar] = useState<{ info: TableInfo; left: number; top: number } | null>(null)
   const syncMenuRef = useRef<() => void>(() => {})
 
@@ -439,6 +449,7 @@ export default function RichEditorView({
       left: Math.max(0, Math.min(anchor.left - rect.left, rect.width - MENU_WIDTH)),
       top: above ? anchor.top - rect.top - 6 : anchor.bottom - rect.top + 6,
       above,
+      text: !blockNode,
     })
   }
   // 편집기는 한 번만 만들고, 그 안에서는 항상 최신 콜백을 부른다
@@ -531,6 +542,7 @@ export default function RichEditorView({
       .use(remarkTextStyle)
       .use(textStyleSchema)
       .use(headingBackspace)
+      .use(underlineShortcut)
       .use(
         $prose(
           () =>
@@ -634,9 +646,11 @@ export default function RichEditorView({
       <div ref={root} className="rich-editor" />
       {menu && (
         <BlockMenu
+          key={menu.text ? 'text' : 'block'}
           left={menu.left}
           top={menu.top}
           above={menu.above}
+          keyboard={!menu.text}
           onPick={(key) => {
             setMenu(null)
             pickBlock.current(key)

@@ -216,7 +216,7 @@ export default function EditorToolbar({ editor, busy, onPickImages, onPickFiles,
         <Tool label="기울임 (Ctrl+I)" active={format.italic} disabled={!ready} onClick={() => run({ type: 'italic' })}>
           <i>I</i>
         </Tool>
-        <Tool label="밑줄" active={format.underline} disabled={!ready} onClick={() => run({ type: 'style', patch: { underline: !format.underline } })}>
+        <Tool label="밑줄 (Ctrl+U)" active={format.underline} disabled={!ready} onClick={() => run({ type: 'style', patch: { underline: !format.underline } })}>
           <u>U</u>
         </Tool>
         <Tool label="취소선" active={format.strike} disabled={!ready} onClick={() => run({ type: 'strike' })}>

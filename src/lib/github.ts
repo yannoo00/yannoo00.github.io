@@ -87,12 +87,12 @@ export interface FileChange {
   content: string | Blob | null
 }
 
-/** 여러 파일의 추가·수정·삭제를 커밋 하나로 올린다. */
+/**
+ * 여러 파일의 추가·수정·삭제를 커밋 하나로 올린다.
+ * 그사이 다른 곳에서 커밋이 올라와 브랜치가 앞서 있으면, 최신 커밋 위에서 한 번 더 만든다.
+ */
 export async function commitFiles(message: string, changes: FileChange[]): Promise<string> {
   const branch = encodeURIComponent(REPO.branch)
-  const ref = await json<{ object: { sha: string } }>(`${REPO_API}/git/ref/heads/${branch}`)
-  const parent = ref.object.sha
-  const base = await json<{ tree: { sha: string } }>(`${REPO_API}/git/commits/${parent}`)
 
   const tree = await Promise.all(
     changes.map(async ({ path, content }) => {
@@ -107,14 +107,26 @@ export async function commitFiles(message: string, changes: FileChange[]): Promi
     }),
   )
 
-  const newTree = await post<{ sha: string }>(`${REPO_API}/git/trees`, { base_tree: base.tree.sha, tree })
-  const commit = await post<{ sha: string }>(`${REPO_API}/git/commits`, {
-    message,
-    tree: newTree.sha,
-    parents: [parent],
-  })
-  await post(`${REPO_API}/git/refs/heads/${branch}`, { sha: commit.sha }, 'PATCH')
-  return commit.sha
+  for (let attempt = 0; ; attempt++) {
+    // GitHub는 이 응답을 60초 동안 캐시하라고 보낸다. 캐시된 값을 쓰면 방금 올린 커밋보다
+    // 앞선 커밋 위에 새 커밋을 만들게 되어 "Update is not a fast forward"(422)로 거절된다.
+    const ref = await json<{ object: { sha: string } }>(`${REPO_API}/git/ref/heads/${branch}`, { cache: 'no-store' })
+    const parent = ref.object.sha
+    const base = await json<{ tree: { sha: string } }>(`${REPO_API}/git/commits/${parent}`)
+
+    const newTree = await post<{ sha: string }>(`${REPO_API}/git/trees`, { base_tree: base.tree.sha, tree })
+    const commit = await post<{ sha: string }>(`${REPO_API}/git/commits`, {
+      message,
+      tree: newTree.sha,
+      parents: [parent],
+    })
+    try {
+      await post(`${REPO_API}/git/refs/heads/${branch}`, { sha: commit.sha }, 'PATCH')
+      return commit.sha
+    } catch (err) {
+      if (attempt > 0 || !(err instanceof GitHubError) || err.status !== 422) throw err
+    }
+  }
 }
 
 export const actionsUrl = `https://github.com/${REPO.owner}/${REPO.name}/actions`
